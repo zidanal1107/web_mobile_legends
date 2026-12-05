@@ -1,0 +1,535 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  customer
+  seller
+  joki
+  admin
+}
+
+enum OrderType {
+  topup
+  joki
+  marketplace
+}
+
+enum OrderStatus {
+  pending_payment
+  paid
+  processing
+  completed
+  cancelled
+  failed
+  refunded
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  expired
+  failed
+  refunded
+}
+
+enum ListingStatus {
+  draft
+  active
+  reserved
+  sold
+  rejected
+}
+
+enum EscrowStatus {
+  awaiting_delivery
+  delivered
+  awaiting_confirmation
+  disputed
+  released
+  refunded
+  cancelled
+}
+
+enum DisputeStatus {
+  open
+  reviewing
+  resolved
+  rejected
+}
+
+enum JokiProgressStatus {
+  waiting
+  processing
+  completed
+  issue
+}
+
+enum ProviderTransactionStatus {
+  pending
+  processing
+  success
+  failed
+}
+
+enum RefundStatus {
+  pending
+  processing
+  success
+  failed
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  name         String   @db.VarChar(100)
+  email        String   @unique @db.VarChar(191)
+  phone        String?  @db.VarChar(20)
+  passwordHash String   @db.VarChar(255)
+  role         Role     @default(customer)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens    RefreshToken[]
+  orders           Order[]        @relation("OrderBuyer")
+  assignedOrders   Order[]        @relation("OrderAssignee")
+  listings         Listing[]      @relation("ListingSeller")
+  jokiProgress     JokiProgress[] @relation("ProgressAuthor")
+  escrowAsBuyer    Escrow[]       @relation("EscrowBuyer")
+  escrowAsSeller   Escrow[]       @relation("EscrowSeller")
+  openedDisputes   Dispute[]      @relation("DisputeOpener")
+  resolvedDisputes Dispute[]      @relation("DisputeResolver")
+  uploadedMedia    Media[]        @relation("MediaUploader")
+  reviews          Review[]       @relation("ReviewAuthor")
+  receivedReviews  Review[]       @relation("ReviewTarget")
+
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.VarChar(36)
+  userId    String    @db.VarChar(36)
+  tokenHash String    @unique @db.VarChar(191)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Game {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  gameCode    String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  icon        String?  @db.VarChar(500)
+  cover       String?  @db.VarChar(500)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  diamondPackages DiamondPackage[]
+  jokiPackages    JokiPackage[]
+  listings        Listing[]
+
+  @@index([isActive])
+  @@map("games")
+}
+
+model DiamondPackage {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  gameId       String   @db.VarChar(36)
+  name         String   @db.VarChar(100)
+  amount       Int
+  price        Int
+  providerCode String?  @db.VarChar(100)
+  image        String?  @db.VarChar(500)
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  game        Game               @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  topupOrders TopupOrderDetail[]
+
+  @@index([gameId, isActive])
+  @@map("diamond_packages")
+}
+
+model JokiPackage {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  gameId      String   @db.VarChar(36)
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  rankFrom    String   @db.VarChar(50)
+  rankTo      String   @db.VarChar(50)
+  price       Int
+  image       String?  @db.VarChar(500)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  game       Game              @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  jokiOrders JokiOrderDetail[]
+
+  @@index([gameId, isActive])
+  @@map("joki_packages")
+}
+
+model Order {
+  id             String      @id @default(uuid()) @db.VarChar(36)
+  orderCode      String      @unique @db.VarChar(50)
+  buyerId        String      @db.VarChar(36)
+  assignedJokiId String?     @db.VarChar(36)
+  type           OrderType
+  status         OrderStatus @default(pending_payment)
+  subtotal       Int
+  fee            Int         @default(0)
+  total          Int
+  note           String?     @db.Text
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  completedAt    DateTime?
+
+  buyer             User                    @relation("OrderBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  assignedJoki      User?                   @relation("OrderAssignee", fields: [assignedJokiId], references: [id], onDelete: SetNull)
+  topupDetail       TopupOrderDetail?
+  jokiDetail        JokiOrderDetail?
+  marketplaceDetail MarketplaceOrderDetail?
+  payments          Payment[]
+  refunds           Refund[]
+  escrow            Escrow?
+  review            Review?
+
+  @@index([buyerId, status])
+  @@index([assignedJokiId])
+  @@index([type, status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model TopupOrderDetail {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  orderId   String   @unique @db.VarChar(36)
+  packageId String   @db.VarChar(36)
+  playerId  String   @db.VarChar(100)
+  serverId  String?  @db.VarChar(100)
+  nickname  String?  @db.VarChar(100)
+  createdAt DateTime @default(now())
+
+  order                Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  package              DiamondPackage        @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  providerTransactions ProviderTransaction[]
+
+  @@map("topup_order_details")
+}
+
+model ProviderTransaction {
+  id            String                    @id @default(uuid()) @db.VarChar(36)
+  topupDetailId String                    @db.VarChar(36)
+  provider      String                    @db.VarChar(50)
+  referenceId   String                    @unique @db.VarChar(191)
+  providerRef   String?                   @db.VarChar(191)
+  status        ProviderTransactionStatus @default(pending)
+  responseData  Json?
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+
+  topupDetail TopupOrderDetail @relation(fields: [topupDetailId], references: [id], onDelete: Restrict)
+
+  @@index([topupDetailId, status])
+  @@map("provider_transactions")
+}
+
+model JokiOrderDetail {
+  id                    String   @id @default(uuid()) @db.VarChar(36)
+  orderId               String   @unique @db.VarChar(36)
+  packageId             String   @db.VarChar(36)
+  loginMethod           String   @db.VarChar(50)
+  credentialsCiphertext String?  @db.Text
+  encryptionKeyVersion  String?  @db.VarChar(50)
+  startingRank          String   @db.VarChar(50)
+  targetRank            String   @db.VarChar(50)
+  requestHeroes         String?  @db.VarChar(255)
+  customerNotes         String?  @db.Text
+  createdAt             DateTime @default(now())
+
+  order    Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  package  JokiPackage    @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  progress JokiProgress[]
+
+  @@map("joki_order_details")
+}
+
+model JokiProgress {
+  id           String             @id @default(uuid()) @db.VarChar(36)
+  jokiDetailId String             @db.VarChar(36)
+  authorId     String             @db.VarChar(36)
+  status       JokiProgressStatus
+  message      String?            @db.Text
+  createdAt    DateTime           @default(now())
+
+  jokiDetail JokiOrderDetail @relation(fields: [jokiDetailId], references: [id], onDelete: Restrict)
+  author     User            @relation("ProgressAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([jokiDetailId, createdAt])
+  @@map("joki_progress")
+}
+
+model Listing {
+  id          String        @id @default(uuid()) @db.VarChar(36)
+  sellerId    String        @db.VarChar(36)
+  gameId      String        @db.VarChar(36)
+  title       String        @db.VarChar(150)
+  description String        @db.Text
+  price       Int
+  rank        String?       @db.VarChar(50)
+  accountInfo Json?
+  status      ListingStatus @default(draft)
+  version     Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  seller   User                    @relation("ListingSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  game     Game                    @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  images   ListingImage[]
+  purchase MarketplaceOrderDetail?
+
+  @@index([sellerId, status])
+  @@index([gameId, status])
+  @@index([status, price])
+  @@map("listings")
+}
+
+model ListingImage {
+  id        String @id @default(uuid()) @db.VarChar(36)
+  listingId String @db.VarChar(36)
+  mediaId   String @db.VarChar(36)
+  sortOrder Int    @default(0)
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  media   Media   @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@unique([listingId, mediaId])
+  @@map("listing_images")
+}
+
+model MarketplaceOrderDetail {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  orderId   String   @unique @db.VarChar(36)
+  listingId String   @unique @db.VarChar(36)
+  sellerId  String   @db.VarChar(36)
+  createdAt DateTime @default(now())
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+
+  @@index([sellerId])
+  @@map("marketplace_order_details")
+}
+
+model Escrow {
+  id          String       @id @default(uuid()) @db.VarChar(36)
+  orderId     String       @unique @db.VarChar(36)
+  buyerId     String       @db.VarChar(36)
+  sellerId    String       @db.VarChar(36)
+  amount      Int
+  status      EscrowStatus @default(awaiting_delivery)
+  version     Int          @default(0)
+  deliveredAt DateTime?
+  releasedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  order      Order            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  buyer      User             @relation("EscrowBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
+  seller     User             @relation("EscrowSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  deliveries EscrowDelivery[]
+  disputes   Dispute[]
+
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@map("escrows")
+}
+
+model EscrowDelivery {
+  id                    String   @id @default(uuid()) @db.VarChar(36)
+  escrowId              String   @db.VarChar(36)
+  credentialsCiphertext String   @db.Text
+  encryptionKeyVersion  String   @db.VarChar(50)
+  deliveredAt           DateTime @default(now())
+
+  escrow Escrow @relation(fields: [escrowId], references: [id], onDelete: Restrict)
+
+  @@index([escrowId])
+  @@map("escrow_deliveries")
+}
+
+model Dispute {
+  id           String        @id @default(uuid()) @db.VarChar(36)
+  escrowId     String        @db.VarChar(36)
+  openedById   String        @db.VarChar(36)
+  resolvedById String?       @db.VarChar(36)
+  reason       String        @db.Text
+  adminNotes   String?       @db.Text
+  status       DisputeStatus @default(open)
+  resolvedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  escrow     Escrow @relation(fields: [escrowId], references: [id], onDelete: Restrict)
+  openedBy   User   @relation("DisputeOpener", fields: [openedById], references: [id], onDelete: Restrict)
+  resolvedBy User?  @relation("DisputeResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([escrowId, status])
+  @@map("disputes")
+}
+
+model PaymentMethod {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  code        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  provider    String?  @db.VarChar(100)
+  logoMediaId String?  @db.VarChar(36)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  logoMedia Media?    @relation("PaymentMethodLogo", fields: [logoMediaId], references: [id], onDelete: SetNull)
+  payments  Payment[]
+
+  @@map("payment_methods")
+}
+
+model Payment {
+  id              String        @id @default(uuid()) @db.VarChar(36)
+  orderId         String        @db.VarChar(36)
+  paymentMethodId String?       @db.VarChar(36)
+  externalId      String?       @unique @db.VarChar(191)
+  amount          Int
+  status          PaymentStatus @default(pending)
+  paymentUrl      String?       @db.VarChar(1000)
+  paidAt          DateTime?
+  expiredAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  order         Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  paymentMethod PaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+  refunds       Refund[]
+
+  @@index([orderId, status])
+  @@map("payments")
+}
+
+model Refund {
+  id          String       @id @default(uuid()) @db.VarChar(36)
+  orderId     String       @db.VarChar(36)
+  paymentId   String?      @db.VarChar(36)
+  amount      Int
+  reason      String       @db.Text
+  status      RefundStatus @default(pending)
+  referenceId String?      @unique @db.VarChar(191)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, status])
+  @@map("refunds")
+}
+
+model WebhookEvent {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  provider    String    @db.VarChar(100)
+  eventId     String    @db.VarChar(191)
+  eventType   String    @db.VarChar(100)
+  payload     Json?
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([provider, eventId])
+  @@index([processedAt])
+  @@map("webhook_events")
+}
+
+model Media {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  uploadedById String   @db.VarChar(36)
+  fileName     String   @db.VarChar(255)
+  filePath     String   @db.VarChar(1000)
+  mimeType     String   @db.VarChar(100)
+  fileSize     Int
+  altText      String?  @db.VarChar(255)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  uploadedBy         User            @relation("MediaUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  listingImages      ListingImage[]
+  paymentMethodLogos PaymentMethod[] @relation("PaymentMethodLogo")
+  siteImages         SiteImage[]
+  banners            Banner[]
+
+  @@index([uploadedById])
+  @@map("media")
+}
+
+model SiteImage {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  slotKey   String   @unique @db.VarChar(100)
+  mediaId   String   @db.VarChar(36)
+  updatedAt DateTime @updatedAt
+
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@map("site_images")
+}
+
+model Banner {
+  id          String    @id @default(uuid()) @db.VarChar(36)
+  mediaId     String    @db.VarChar(36)
+  title       String?   @db.VarChar(150)
+  description String?   @db.Text
+  link        String?   @db.VarChar(500)
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  startAt     DateTime?
+  endAt       DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@index([isActive, sortOrder])
+  @@map("banners")
+}
+
+model Review {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  orderId      String   @unique @db.VarChar(36)
+  userId       String   @db.VarChar(36)
+  targetUserId String?  @db.VarChar(36)
+  rating       Int
+  comment      String?  @db.Text
+  isVisible    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  order      Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  author     User  @relation("ReviewAuthor", fields: [userId], references: [id], onDelete: Restrict)
+  targetUser User? @relation("ReviewTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([isVisible, createdAt])
+  @@index([targetUserId])
+  @@map("reviews")
+}
