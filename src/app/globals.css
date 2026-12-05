@@ -1,26 +1,54 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --mlbb-bg: #070d1c;
+    --mlbb-panel: #0e1a36;
+    --mlbb-panel-light: #15254a;
+    --mlbb-gold: #e5b869;
+    --mlbb-gold-bright: #ffe19c;
+    --mlbb-cyan: #38bdf8;
+  }
+
+  body {
+    background-color: var(--mlbb-bg);
+    color: #f1f5f9;
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.12), transparent 35%),
+      radial-gradient(circle at 85% 10%, rgba(229, 184, 105, 0.12), transparent 35%);
+    min-height: 100vh;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Efek sudut beveled/chamfered khas UI In-Game MLBB */
+.mlbb-panel {
+  background: linear-gradient(160deg, rgba(21, 37, 74, 0.92), rgba(10, 19, 41, 0.96));
+  border: 1px solid rgba(229, 184, 105, 0.35);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 225, 156, 0.18);
+  clip-path: polygon(
+    12px 0, 100% 0, 100% calc(100% - 12px),
+    calc(100% - 12px) 100%, 0 100%, 0 12px
+  );
+}
+
+.mlbb-btn-gold {
+  background: linear-gradient(180deg, #f7d58b 0%, #c8923c 100%);
+  color: #091124;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid #ffe7b0;
+  box-shadow: 0 4px 16px rgba(229, 184, 105, 0.35);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.mlbb-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.mlbb-btn-gold:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
