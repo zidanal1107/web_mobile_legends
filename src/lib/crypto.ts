@@ -5,9 +5,9 @@ const IV_LENGTH = 12; // Standar GCM 96-bit
 const CURRENT_KEY_VERSION = process.env.ENCRYPTION_KEY_VERSION || 'v1';
 
 function getMasterKey(): Buffer {
-  const hexKey = process.env.ENCRYPTION_MASTER_KEY;
+  const hexKey = process.env.ENCRYPTION_KEY || process.env.ENCRYPTION_MASTER_KEY;
   if (!hexKey || hexKey.length !== 64) {
-    throw new Error('ENCRYPTION_MASTER_KEY harus berupa 64 karakter hex (32 bytes)');
+    throw new Error('ENCRYPTION_KEY harus berupa 64 karakter hex (32 bytes)');
   }
   return Buffer.from(hexKey, 'hex');
 }
