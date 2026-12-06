@@ -66,6 +66,8 @@ export const updatePackageSchema = z.object({
 export const updateGameSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   description: z.string().nullable().optional(),
+  icon: z.string().max(500).nullable().optional(),
+  cover: z.string().max(500).nullable().optional(),
   isActive: z.boolean().optional(),
 });
 

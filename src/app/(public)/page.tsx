@@ -32,10 +32,15 @@ type BannerWithMedia = Banner & {
   media?: MediaObject | null;
 };
 
+type GameWithMedia = Game & {
+  cover?: string | null;
+  icon?: string | null;
+};
+
 export default function HomePage() {
   const [banners, setBanners] = useState<BannerWithMedia[]>([]);
   const [siteImages, setSiteImages] = useState<SiteImagesMap>({});
-  const [games, setGames] = useState<Game[]>([]);
+  const [games, setGames] = useState<GameWithMedia[]>([]);
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [activeSlide, setActiveSlide] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -44,7 +49,7 @@ export default function HomePage() {
     Promise.allSettled([
       apiFetch<BannerWithMedia[] | { data: BannerWithMedia[] }>("/banners"),
       apiFetch<SiteImagesMap | SiteImageSlotLike[] | { data: SiteImagesMap | SiteImageSlotLike[] }>("/site-images"),
-      apiFetch<Game[] | { data: Game[] }>("/games"),
+      apiFetch<GameWithMedia[] | { data: GameWithMedia[] }>("/games"),
       apiFetch<Testimonial[] | { data: Testimonial[] }>("/testimonials"),
     ]).then(([bRes, sRes, gRes, tRes]) => {
       if (bRes.status === "fulfilled") {
@@ -324,9 +329,10 @@ export default function HomePage() {
                 <div className="relative h-36 bg-[#0a1329]">
                   <ImageWithFallback
                     src={resolveMediaUrl(
-                      game.coverUrl || game.iconUrl,
-                      ""
+                      game.cover || game.icon || game.coverUrl || game.iconUrl,
+                      "/images/placeholder.svg"
                     )}
+                    fallbackSrc="/images/placeholder.svg"
                     alt={game.name}
                     className="w-full h-full object-cover"
                   />
