@@ -13,11 +13,17 @@ import {
   SiteImagesMap,
 } from "@/types/api";
 import { formatRupiah, cn } from "@/lib/utils";
+import { resolveMediaUrl } from "@/lib/media-url";
 import { ImageWithFallback } from "@/components/shared/ImageWithFallback";
 import { SplitTextHeading } from "@/components/shared/SplitTextHeading";
 import { MotionCard } from "@/components/shared/MotionCard";
 
 const LOGIN_METHODS = ["Moonton", "VK", "TikTok", "Facebook", "Google Play"];
+
+type GameJokiDataWithMedia = GameJokiPackagesResponse & {
+  cover?: string | null;
+  icon?: string | null;
+};
 
 export default function JokiGamePage({
   params,
@@ -28,7 +34,7 @@ export default function JokiGamePage({
   const router = useRouter();
   const { user } = useAuth();
 
-  const [gameData, setGameData] = useState<GameJokiPackagesResponse | null>(null);
+  const [gameData, setGameData] = useState<GameJokiDataWithMedia | null>(null);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [headerImg, setHeaderImg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,7 +53,7 @@ export default function JokiGamePage({
 
   useEffect(() => {
     Promise.allSettled([
-      apiFetch<GameJokiPackagesResponse>(`/games/${gameCode}/joki-packages`),
+      apiFetch<GameJokiDataWithMedia>(`/games/${gameCode}/joki-packages`),
       apiFetch<PaymentMethod[]>("/payment-methods"),
       apiFetch<SiteImagesMap>("/site-images"),
     ]).then(([gRes, pRes, sRes]) => {
@@ -108,12 +114,22 @@ export default function JokiGamePage({
     );
   }
 
+  const bannerBg = resolveMediaUrl(
+    headerImg ||
+      gameData?.cover ||
+      gameData?.icon ||
+      gameData?.coverUrl ||
+      gameData?.iconUrl,
+    "/images/placeholder.svg"
+  );
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
       {/* Header */}
       <div className="mlbb-panel relative overflow-hidden p-6 sm:p-8 flex items-end min-h-[180px]">
         <ImageWithFallback
-          src={headerImg || gameData?.coverUrl || undefined}
+          src={bannerBg}
+          fallbackSrc="/images/placeholder.svg"
           alt="Jasa Joki Rank"
           className="absolute inset-0 w-full h-full object-cover opacity-35"
         />

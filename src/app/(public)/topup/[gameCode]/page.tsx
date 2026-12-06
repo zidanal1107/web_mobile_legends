@@ -22,9 +22,15 @@ import {
   SiteImagesMap,
 } from "@/types/api";
 import { formatRupiah, cn } from "@/lib/utils";
+import { resolveMediaUrl } from "@/lib/media-url";
 import { ImageWithFallback } from "@/components/shared/ImageWithFallback";
 import { SplitTextHeading } from "@/components/shared/SplitTextHeading";
 import { MotionCard } from "@/components/shared/MotionCard";
+
+type GameDiamondDataWithMedia = GameDiamondPackagesResponse & {
+  cover?: string | null;
+  icon?: string | null;
+};
 
 export default function TopUpGamePage({
   params,
@@ -35,7 +41,7 @@ export default function TopUpGamePage({
   const router = useRouter();
   const { user } = useAuth();
 
-  const [gameData, setGameData] = useState<GameDiamondPackagesResponse | null>(null);
+  const [gameData, setGameData] = useState<GameDiamondDataWithMedia | null>(null);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [headerImg, setHeaderImg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,7 +60,7 @@ export default function TopUpGamePage({
 
   useEffect(() => {
     Promise.allSettled([
-      apiFetch<GameDiamondPackagesResponse>(`/games/${gameCode}/diamond-packages`),
+      apiFetch<GameDiamondDataWithMedia>(`/games/${gameCode}/diamond-packages`),
       apiFetch<PaymentMethod[]>("/payment-methods"),
       apiFetch<SiteImagesMap>("/site-images"),
     ]).then(([gRes, pRes, sRes]) => {
@@ -151,12 +157,22 @@ export default function TopUpGamePage({
     );
   }
 
+  const bannerBg = resolveMediaUrl(
+    headerImg ||
+      gameData?.cover ||
+      gameData?.icon ||
+      gameData?.coverUrl ||
+      gameData?.iconUrl,
+    "/images/placeholder.svg"
+  );
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
       {/* Header Banner */}
       <div className="mlbb-panel relative overflow-hidden p-6 sm:p-8 flex items-end min-h-[180px]">
         <ImageWithFallback
-          src={headerImg || gameData?.coverUrl || undefined}
+          src={bannerBg}
+          fallbackSrc="/images/placeholder.svg"
           alt={gameData?.name || "Top Up Diamond"}
           className="absolute inset-0 w-full h-full object-cover opacity-35"
         />
@@ -317,7 +333,7 @@ export default function TopUpGamePage({
                     <div className="flex items-center gap-3">
                       {pm.logoUrl ? (
                         <ImageWithFallback
-                          src={pm.logoUrl}
+                          src={resolveMediaUrl(pm.logoUrl, "")}
                           alt={pm.name}
                           className="w-10 h-6 object-contain bg-white/90 rounded p-0.5"
                         />
