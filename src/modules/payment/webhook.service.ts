@@ -220,11 +220,19 @@ export class WebhookService {
    */
   static async handleTopupProviderWebhook(rawBody: string, headers: Headers) {
     const secret = process.env.DIGIFLAZZ_WEBHOOK_SECRET || '';
+    if (process.env.NODE_ENV === 'production' && !secret) {
+      throw new UnauthorizedError('DIGIFLAZZ_WEBHOOK_SECRET wajib diisi di production');
+    }
     if (secret) {
       const signature = headers.get('x-hub-signature') || '';
       const expected =
         'sha1=' + crypto.createHmac('sha1', secret).update(rawBody).digest('hex');
-      if (signature !== expected) {
+      const received = Buffer.from(signature);
+      const expectedBuffer = Buffer.from(expected);
+      if (
+        received.length !== expectedBuffer.length ||
+        !crypto.timingSafeEqual(received, expectedBuffer)
+      ) {
         throw new UnauthorizedError('Signature webhook supplier tidak valid');
       }
     }

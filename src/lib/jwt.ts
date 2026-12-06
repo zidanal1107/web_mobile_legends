@@ -2,15 +2,25 @@ import { SignJWT, jwtVerify } from 'jose';
 import crypto from 'crypto';
 import { Role } from '@prisma/client';
 
-const BASE_JWT_SECRET =
-  process.env.JWT_SECRET || 'fallback-jwt-secret-minimal-32-karakter!!';
+const DEV_FALLBACK_SECRET = 'fallback-jwt-secret-minimal-32-karakter!!';
 
-const ACCESS_SECRET = new TextEncoder().encode(
-  process.env.JWT_ACCESS_SECRET || `${BASE_JWT_SECRET}:access`
-);
-const REFRESH_SECRET = new TextEncoder().encode(
-  process.env.JWT_REFRESH_SECRET || `${BASE_JWT_SECRET}:refresh`
-);
+function getSecrets() {
+  const base = process.env.JWT_SECRET;
+  if (!base || base.length < 32) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('JWT_SECRET minimal 32 karakter wajib diisi di production');
+    }
+    return {
+      access: new TextEncoder().encode(process.env.JWT_ACCESS_SECRET || `${DEV_FALLBACK_SECRET}:access`),
+      refresh: new TextEncoder().encode(process.env.JWT_REFRESH_SECRET || `${DEV_FALLBACK_SECRET}:refresh`),
+    };
+  }
+
+  return {
+    access: new TextEncoder().encode(process.env.JWT_ACCESS_SECRET || `${base}:access`),
+    refresh: new TextEncoder().encode(process.env.JWT_REFRESH_SECRET || `${base}:refresh`),
+  };
+}
 
 export interface JwtPayloadData {
   sub: string; // userId
@@ -24,7 +34,7 @@ export async function signAccessToken(payload: JwtPayloadData): Promise<string> 
     .setSubject(payload.sub)
     .setIssuedAt()
     .setExpirationTime('15m')
-    .sign(ACCESS_SECRET);
+    .sign(getSecrets().access);
 }
 
 export async function signRefreshToken(userId: string): Promise<string> {
@@ -34,11 +44,11 @@ export async function signRefreshToken(userId: string): Promise<string> {
     .setJti(crypto.randomUUID()) // Mencegah token identik jika dibuat di detik yang sama
     .setIssuedAt()
     .setExpirationTime('7d')
-    .sign(REFRESH_SECRET);
+    .sign(getSecrets().refresh);
 }
 
 export async function verifyAccessToken(token: string): Promise<JwtPayloadData> {
-  const { payload } = await jwtVerify(token, ACCESS_SECRET);
+  const { payload } = await jwtVerify(token, getSecrets().access);
   return {
     sub: payload.sub as string,
     email: payload.email as string,
@@ -47,7 +57,7 @@ export async function verifyAccessToken(token: string): Promise<JwtPayloadData> 
 }
 
 export async function verifyRefreshToken(token: string): Promise<{ sub: string }> {
-  const { payload } = await jwtVerify(token, REFRESH_SECRET);
+  const { payload } = await jwtVerify(token, getSecrets().refresh);
   return { sub: payload.sub as string };
 }
 

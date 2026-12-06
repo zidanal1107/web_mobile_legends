@@ -10,7 +10,7 @@ export interface MediaObject {
 
 export function resolveMediaUrl(
   input?: { filePath?: string | null } | string | null,
-  fallback = "/images/placeholder.png"
+  fallback = "/images/placeholder.svg"
 ): string {
   const path = typeof input === "string" ? input : input?.filePath;
   if (!path) return fallback;

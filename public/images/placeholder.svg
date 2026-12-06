@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Gambar tidak tersedia">
+  <rect width="400" height="300" fill="#f1f5f9"/>
+  <g fill="none" stroke="#94a3b8" stroke-width="8" stroke-linejoin="round">
+    <rect x="72" y="62" width="256" height="176" rx="16"/>
+    <circle cx="150" cy="120" r="20"/>
+    <path d="M88 220l72-72 52 52 40-36 60 56"/>
+  </g>
+  <text x="200" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" fill="#64748b">Gambar tidak tersedia</text>
+</svg>

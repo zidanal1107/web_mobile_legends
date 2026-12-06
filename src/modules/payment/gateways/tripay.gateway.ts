@@ -15,8 +15,11 @@ export class TripayGateway implements PaymentGatewayAdapter {
       : 'https://tripay.co.id/api-sandbox';
 
   async createTransaction(params: CreatePaymentParams): Promise<CreatePaymentResult> {
-    // Jika env belum diisi saat development, kembalikan mock URL agar alur tetap bisa dites
+    // Mode mock HANYA untuk development. Produksi harus memakai kredensial asli.
     if (!this.apiKey || !this.privateKey || !this.merchantCode) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('TRIPAY_API_KEY, TRIPAY_PRIVATE_KEY, dan TRIPAY_MERCHANT_CODE wajib diisi');
+      }
       return {
         externalId: `MOCK-PAY-${params.orderCode}`,
         paymentUrl: `https://checkout-sandbox.local/pay/${params.orderCode}`,
@@ -67,7 +70,11 @@ export class TripayGateway implements PaymentGatewayAdapter {
   }
 
   verifyWebhookSignature(rawBody: string, headers: Headers): boolean {
-    if (!this.privateKey) return true; // Bypass hanya saat mock dev tanpa key
+    if (!this.privateKey) {
+      // Jangan pernah menerima webhook tanpa verifikasi di production.
+      if (process.env.NODE_ENV === 'production') return false;
+      return true; // Bypass hanya saat mock dev tanpa key
+    }
     const callbackSignature = headers.get('x-callback-signature');
     if (!callbackSignature) return false;
 
@@ -76,9 +83,8 @@ export class TripayGateway implements PaymentGatewayAdapter {
       .update(rawBody)
       .digest('hex');
 
-    return crypto.timingSafeEqual(
-      Buffer.from(callbackSignature),
-      Buffer.from(expectedSignature)
-    );
+    const received = Buffer.from(callbackSignature);
+    const expected = Buffer.from(expectedSignature);
+    return received.length === expected.length && crypto.timingSafeEqual(received, expected);
   }
 }

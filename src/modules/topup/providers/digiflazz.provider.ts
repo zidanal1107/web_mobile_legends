@@ -20,6 +20,9 @@ export class DigiflazzProvider implements TopupProviderAdapter {
   ): Promise<ValidateAccountResult> {
     // Fallback mode development jika kredensial API belum dipasang
     if (!this.username || !this.apiKey) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('TOPUP_PROVIDER_USERNAME dan TOPUP_PROVIDER_KEY wajib diisi');
+      }
       return {
         valid: true,
         nickname: `Player_${playerId}${serverId ? `(${serverId})` : ''}`,
@@ -57,6 +60,9 @@ export class DigiflazzProvider implements TopupProviderAdapter {
       : params.playerId;
 
     if (!this.username || !this.apiKey) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('TOPUP_PROVIDER_USERNAME dan TOPUP_PROVIDER_KEY wajib diisi');
+      }
       return {
         providerRef: `MOCK-DF-${params.referenceId}`,
         status: 'processing',

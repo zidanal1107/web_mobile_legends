@@ -14,8 +14,9 @@ export const GET = withRole(['admin'], async (req) => {
         ...(search
           ? {
             OR: [
-              { name: { contains: search, mode: "insensitive" } },
-              { email: { contains: search, mode: "insensitive" } },
+              // MySQL/TiDB melakukan pencarian case-insensitive secara default
+              { name: { contains: search } },
+              { email: { contains: search } },
             ],
           }
           : {}),
