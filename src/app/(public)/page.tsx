@@ -119,7 +119,7 @@ export default function HomePage() {
   const heroMedia = (heroSlot?.media || heroSlot) as MediaObject | undefined;
   const heroImageUrl = resolveMediaUrl(
     heroMedia,
-    "/images/starlight-fallback.png"
+    "/images/placeholder.svg"
   );
 
   return (
@@ -249,7 +249,7 @@ export default function HomePage() {
           <div className="absolute inset-0">
             <ImageWithFallback
               src={heroImageUrl}
-              fallbackSrc="/images/starlight-fallback.png"
+              fallbackSrc="/images/placeholder.svg"
               alt={heroMedia?.altText || "Hero Starlight Bulan Ini"}
               className="w-full h-full object-cover opacity-80"
             />

@@ -11,7 +11,7 @@ interface ImageWithFallbackProps
 
 export function ImageWithFallback({
   src,
-  fallbackSrc = "/images/placeholder-mlbb.png",
+  fallbackSrc = "/images/placeholder.svg",
   alt = "Gambar",
   onError,
   ...props
