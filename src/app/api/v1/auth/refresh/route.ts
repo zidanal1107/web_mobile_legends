@@ -27,6 +27,13 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+    if (code.startsWith('ERR_JWT') || code.startsWith('ERR_JWS')) {
+      return handleApiError(new UnauthorizedError('Refresh token tidak valid atau kedaluwarsa'));
+    }
     return handleApiError(error);
   }
 }

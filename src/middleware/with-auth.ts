@@ -32,11 +32,19 @@ export function withAuth<P = Record<string, string>>(handler: AuthHandler<P>) {
 
       return await handler(authReq, context);
     } catch (error) {
-      if (error instanceof Error && error.name === 'JWTExpired') {
-        return handleApiError(new UnauthorizedError('Sesi telah berakhir, silakan refresh token'));
-      }
-      if (error instanceof Error && error.name === 'JWSInvalid') {
-        return handleApiError(new UnauthorizedError('Token tidak valid'));
+      // jose memakai kode error (ERR_JWT_*, ERR_JWS_*) yang stabil.
+      // error.name tidak bisa diandalkan karena ter-minify di build production.
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : '';
+
+      if (code.startsWith('ERR_JWT') || code.startsWith('ERR_JWS')) {
+        const message =
+          code === 'ERR_JWT_EXPIRED'
+            ? 'Sesi telah berakhir, silakan refresh token'
+            : 'Token tidak valid';
+        return handleApiError(new UnauthorizedError(message));
       }
       return handleApiError(error);
     }
