@@ -15,12 +15,25 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/services/api-client";
 import { Banner, Game, SiteImagesMap, Testimonial } from "@/types/api";
+import { MediaObject, resolveMediaUrl } from "@/lib/media-url";
 import { ImageWithFallback } from "@/components/shared/ImageWithFallback";
 import { SplitTextHeading } from "@/components/shared/SplitTextHeading";
 import { MotionCard } from "@/components/shared/MotionCard";
 
+interface SiteImageSlotLike {
+  key?: string;
+  slotKey?: string;
+  media?: MediaObject | null;
+  filePath?: string | null;
+  altText?: string | null;
+}
+
+type BannerWithMedia = Banner & {
+  media?: MediaObject | null;
+};
+
 export default function HomePage() {
-  const [banners, setBanners] = useState<Banner[]>([]);
+  const [banners, setBanners] = useState<BannerWithMedia[]>([]);
   const [siteImages, setSiteImages] = useState<SiteImagesMap>({});
   const [games, setGames] = useState<Game[]>([]);
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
@@ -29,15 +42,56 @@ export default function HomePage() {
 
   useEffect(() => {
     Promise.allSettled([
-      apiFetch<Banner[]>("/banners"),
-      apiFetch<SiteImagesMap>("/site-images"),
-      apiFetch<Game[]>("/games"),
-      apiFetch<Testimonial[]>("/testimonials"),
+      apiFetch<BannerWithMedia[] | { data: BannerWithMedia[] }>("/banners"),
+      apiFetch<SiteImagesMap | SiteImageSlotLike[] | { data: SiteImagesMap | SiteImageSlotLike[] }>("/site-images"),
+      apiFetch<Game[] | { data: Game[] }>("/games"),
+      apiFetch<Testimonial[] | { data: Testimonial[] }>("/testimonials"),
     ]).then(([bRes, sRes, gRes, tRes]) => {
-      if (bRes.status === "fulfilled") setBanners(bRes.value || []);
-      if (sRes.status === "fulfilled") setSiteImages(sRes.value || {});
-      if (gRes.status === "fulfilled") setGames(gRes.value || []);
-      if (tRes.status === "fulfilled") setTestimonials(tRes.value || []);
+      if (bRes.status === "fulfilled") {
+        const rawBanners = bRes.value;
+        const bannerList = Array.isArray(rawBanners)
+          ? rawBanners
+          : rawBanners && "data" in rawBanners && Array.isArray(rawBanners.data)
+            ? rawBanners.data
+            : [];
+        setBanners(bannerList);
+      }
+
+      if (sRes.status === "fulfilled") {
+        const rawSiteImages = sRes.value;
+        const siteMap =
+          rawSiteImages &&
+          typeof rawSiteImages === "object" &&
+          !Array.isArray(rawSiteImages) &&
+          "data" in rawSiteImages &&
+          rawSiteImages.data
+            ? (rawSiteImages.data as SiteImagesMap)
+            : (rawSiteImages as SiteImagesMap);
+        setSiteImages(siteMap || {});
+      }
+
+      if (gRes.status === "fulfilled") {
+        const rawGames = gRes.value;
+        const gameList = Array.isArray(rawGames)
+          ? rawGames
+          : rawGames && "data" in rawGames && Array.isArray(rawGames.data)
+            ? rawGames.data
+            : [];
+        setGames(gameList);
+      }
+
+      if (tRes.status === "fulfilled") {
+        const rawTestimonials = tRes.value;
+        const testimonialList = Array.isArray(rawTestimonials)
+          ? rawTestimonials
+          : rawTestimonials &&
+              "data" in rawTestimonials &&
+              Array.isArray(rawTestimonials.data)
+            ? rawTestimonials.data
+            : [];
+        setTestimonials(testimonialList);
+      }
+
       setLoading(false);
     });
   }, []);
@@ -52,6 +106,21 @@ export default function HomePage() {
   }, [banners.length]);
 
   const currentBanner = banners[activeSlide];
+  const currentBannerUrl = currentBanner
+    ? resolveMediaUrl(currentBanner.media || currentBanner.imageUrl, "")
+    : "";
+
+  const heroSlot = Array.isArray(siteImages)
+    ? (siteImages as SiteImageSlotLike[]).find(
+        (s) => (s.key || s.slotKey) === "hero_image"
+      )
+    : (siteImages?.hero_image as SiteImageSlotLike | undefined);
+
+  const heroMedia = (heroSlot?.media || heroSlot) as MediaObject | undefined;
+  const heroImageUrl = resolveMediaUrl(
+    heroMedia,
+    "/images/starlight-fallback.png"
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-20">
@@ -73,8 +142,8 @@ export default function HomePage() {
                   className="absolute inset-0"
                 >
                   <ImageWithFallback
-                    src={currentBanner.imageUrl}
-                    alt={currentBanner.title}
+                    src={currentBannerUrl}
+                    alt={currentBanner.media?.altText || currentBanner.title}
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#070d1c] via-[#070d1c]/45 to-transparent" />
@@ -109,7 +178,9 @@ export default function HomePage() {
                 <>
                   <button
                     onClick={() =>
-                      setActiveSlide((p) => (p - 1 + banners.length) % banners.length)
+                      setActiveSlide(
+                        (p) => (p - 1 + banners.length) % banners.length
+                      )
                     }
                     className="absolute left-3 top-1/2 -translate-y-1/2 z-10 p-2 rounded-full bg-[#070d1c]/70 border border-[#e5b869]/40 text-[#ffe19c] hover:bg-[#0e1a36]"
                     aria-label="Banner sebelumnya"
@@ -117,7 +188,9 @@ export default function HomePage() {
                     <ChevronLeft className="w-5 h-5" />
                   </button>
                   <button
-                    onClick={() => setActiveSlide((p) => (p + 1) % banners.length)}
+                    onClick={() =>
+                      setActiveSlide((p) => (p + 1) % banners.length)
+                    }
                     className="absolute right-3 top-1/2 -translate-y-1/2 z-10 p-2 rounded-full bg-[#070d1c]/70 border border-[#e5b869]/40 text-[#ffe19c] hover:bg-[#0e1a36]"
                     aria-label="Banner berikutnya"
                   >
@@ -146,13 +219,18 @@ export default function HomePage() {
                 RoadToImo OFFICIAL
               </span>
               <h1 className="font-[var(--font-display)] text-3xl sm:text-5xl font-bold uppercase text-white">
-                Top-Up Kilat & Joki Rank <span className="text-[#ffe19c]">Anti Dark System</span>
+                Top-Up Kilat & Joki Rank{" "}
+                <span className="text-[#ffe19c]">Anti Dark System</span>
               </h1>
               <p className="text-slate-300 text-sm max-w-lg">
-                Proses otomatis 24 jam dengan pembayaran QRIS, E-Wallet, dan Virtual Account.
+                Proses otomatis 24 jam dengan pembayaran QRIS, E-Wallet, dan
+                Virtual Account.
               </p>
               <div className="pt-2 flex flex-wrap gap-3">
-                <Link href="/topup/mobile-legends" className="mlbb-btn-gold px-6 py-3 text-xs">
+                <Link
+                  href="/topup/mobile-legends"
+                  className="mlbb-btn-gold px-6 py-3 text-xs"
+                >
                   Top-Up Sekarang
                 </Link>
                 <Link
@@ -170,9 +248,9 @@ export default function HomePage() {
         <MotionCard className="lg:col-span-4 relative overflow-hidden flex flex-col justify-between p-5 min-h-[340px]">
           <div className="absolute inset-0">
             <ImageWithFallback
-              src={siteImages.hero_image?.filePath}
+              src={heroImageUrl}
               fallbackSrc="/images/starlight-fallback.png"
-              alt={siteImages.hero_image?.altText || "Hero Starlight Bulan Ini"}
+              alt={heroMedia?.altText || "Hero Starlight Bulan Ini"}
               className="w-full h-full object-cover opacity-80"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#070d1c] via-[#070d1c]/40 to-transparent" />
@@ -191,7 +269,7 @@ export default function HomePage() {
                 Featured Skin Bulan Ini
               </p>
               <h2 className="font-[var(--font-display)] text-2xl font-bold uppercase text-white">
-                {siteImages.hero_image?.altText || "Starlight Exclusive"}
+                {heroMedia?.altText || "Starlight Exclusive"}
               </h2>
             </div>
             <Link
@@ -238,10 +316,17 @@ export default function HomePage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {games.map((game, idx) => (
-              <MotionCard key={game.id} delay={idx * 0.06} className="overflow-hidden flex flex-col">
+              <MotionCard
+                key={game.id}
+                delay={idx * 0.06}
+                className="overflow-hidden flex flex-col"
+              >
                 <div className="relative h-36 bg-[#0a1329]">
                   <ImageWithFallback
-                    src={game.coverUrl || game.iconUrl || undefined}
+                    src={resolveMediaUrl(
+                      game.coverUrl || game.iconUrl,
+                      ""
+                    )}
                     alt={game.name}
                     className="w-full h-full object-cover"
                   />
@@ -297,7 +382,11 @@ export default function HomePage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {testimonials.slice(0, 6).map((item, idx) => (
-              <MotionCard key={item.id} delay={idx * 0.05} className="p-5 space-y-3">
+              <MotionCard
+                key={item.id}
+                delay={idx * 0.05}
+                className="p-5 space-y-3"
+              >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1 text-[#ffe19c]">
                     {Array.from({ length: 5 }).map((_, i) => (

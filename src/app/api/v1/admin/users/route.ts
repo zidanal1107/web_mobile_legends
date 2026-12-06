@@ -13,11 +13,11 @@ export const GET = withRole(['admin'], async (req) => {
         ...(role ? { role: role as never } : {}),
         ...(search
           ? {
-              OR: [
-                { name: { contains: search } },
-                { email: { contains: search } },
-              ],
-            }
+            OR: [
+              { name: { contains: search, mode: "insensitive" } },
+              { email: { contains: search, mode: "insensitive" } },
+            ],
+          }
           : {}),
       },
       select: {
@@ -26,10 +26,11 @@ export const GET = withRole(['admin'], async (req) => {
         email: true,
         phone: true,
         role: true,
-        isActive: true,
         createdAt: true,
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: {
+        createdAt: "desc",
+      },
     });
 
     return ok(users);

@@ -10,6 +10,26 @@ const createGameSchema = z.object({
   isActive: z.boolean().default(true),
 });
 
+export const GET = withRole(['admin'], async () => {
+  try {
+    const games = await prisma.game.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        _count: {
+          select: {
+            diamondPackages: true,
+            jokiPackages: true,
+            listings: true,
+          },
+        },
+      },
+    });
+    return ok(games);
+  } catch (error) {
+    return handleApiError(error);
+  }
+});
+
 export const POST = withRole(['admin'], async (req) => {
   try {
     const input = createGameSchema.parse(await req.json());
